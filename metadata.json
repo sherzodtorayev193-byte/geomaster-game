@@ -1,0 +1,8 @@
+{
+  "name": "GEO MASTER — DUNYO SAYYOHI",
+  "description": "10–18 yoshli o‘quvchilar uchun 3D Yer globusi, interaktiv dunyo xaritasi, poytaxtlar, 175+ davlat bayroqlari, materiklar sinovi va Tezkor Vaqt rejimlariga ega ta’limiy geografiya o‘yini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

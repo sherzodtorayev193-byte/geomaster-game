@@ -1,0 +1,527 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== PRIMITIVES ====================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'sherzodtorayev193@gmail.com'
+      );
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringList(arr, maxItems) {
+      return arr is list && arr.size() <= maxItems && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // ==================== VALIDATION BLUEPRINTS ====================
+    function isValidUserPublic(data) {
+      return isValidId(data.uid) &&
+        isStringBounded(data.displayName, 1, 80) &&
+        data.role in ['student', 'teacher', 'admin'] &&
+        isStringBounded(data.countryIso2, 2, 2) &&
+        data.countryIso2.matches('^[a-z]{2}$') &&
+        isStringBounded(data.continent, 2, 40) &&
+        data.xp is number && data.xp >= 0 && data.xp <= 10000000 &&
+        isStringBounded(data.rankTitle, 2, 40) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return isValidId(data.uid) &&
+        isStringBounded(data.email, 3, 160) &&
+        data.preferredLanguage in ['uz', 'en', 'ru'] &&
+        data.themeMode in ['dark', 'light'] &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return isValidId(data.uid) &&
+        isStringBounded(data.displayName, 1, 80) &&
+        isStringBounded(data.countryIso2, 2, 2) &&
+        data.countryIso2.matches('^[a-z]{2}$') &&
+        isStringBounded(data.continent, 2, 40) &&
+        data.xp is number && data.xp >= 0 && data.xp <= 10000000 &&
+        data.totalScore is number && data.totalScore >= 0 && data.totalScore <= 100000000 &&
+        data.weeklyScore is number && data.weeklyScore >= 0 && data.weeklyScore <= 10000000 &&
+        data.monthlyScore is number && data.monthlyScore >= 0 && data.monthlyScore <= 50000000 &&
+        data.bestAccuracy is number && data.bestAccuracy >= 0 && data.bestAccuracy <= 100 &&
+        isStringBounded(data.rankTitle, 2, 40) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClassroom(data) {
+      return isValidId(data.id) &&
+        isStringBounded(data.name, 2, 100) &&
+        isStringBounded(data.subject, 2, 60) &&
+        isStringBounded(data.gradeLevel, 1, 30) &&
+        isValidId(data.teacherId) &&
+        isStringBounded(data.teacherName, 1, 80) &&
+        isStringBounded(data.joinCode, 4, 16) &&
+        data.joinCode.matches('^[A-Z0-9]+$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClassMember(data) {
+      return isValidId(data.uid) &&
+        isValidId(data.classId) &&
+        isStringBounded(data.displayName, 1, 80) &&
+        data.joinedAt is timestamp;
+    }
+
+    function isValidAssignment(data) {
+      return isValidId(data.id) &&
+        isValidId(data.classId) &&
+        isValidId(data.teacherId) &&
+        isStringBounded(data.title, 2, 120) &&
+        isStringBounded(data.topic, 2, 80) &&
+        data.difficulty is number && data.difficulty >= 1 && data.difficulty <= 5 &&
+        isStringBounded(data.dueDate, 0, 40) &&
+        data.status in ['active', 'archived'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSubmission(data) {
+      return isValidId(data.uid) &&
+        isStringBounded(data.studentName, 1, 80) &&
+        isValidId(data.assignmentId) &&
+        isValidId(data.classId) &&
+        data.score is number && data.score >= 0 && data.score <= 100000 &&
+        data.correctCount is number && data.correctCount >= 0 && data.correctCount <= 200 &&
+        data.totalQuestions is number && data.totalQuestions >= 1 && data.totalQuestions <= 200 &&
+        data.accuracyPct is number && data.accuracyPct >= 0 && data.accuracyPct <= 100 &&
+        data.submittedAt is timestamp;
+    }
+
+    function isValidCustomQuestion(data) {
+      return isValidId(data.id) &&
+        isValidId(data.authorId) &&
+        isStringBounded(data.authorName, 1, 80) &&
+        isStringBounded(data.categoryId, 2, 50) &&
+        data.difficulty is number && data.difficulty >= 1 && data.difficulty <= 5 &&
+        isStringBounded(data.prompt, 5, 500) &&
+        data.options is list && data.options.size() == 4 &&
+        data.options[0] is string && data.options[0].size() <= 160 &&
+        data.options[1] is string && data.options[1].size() <= 160 &&
+        data.options[2] is string && data.options[2].size() <= 160 &&
+        data.options[3] is string && data.options[3].size() <= 160 &&
+        data.correctIndex is number && data.correctIndex >= 0 && data.correctIndex <= 3 &&
+        isStringBounded(data.explanation, 5, 800) &&
+        isStringBounded(data.fact, 0, 500) &&
+        data.language in ['uz', 'en', 'ru'] &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGeoBattle(data) {
+      return isValidId(data.id) &&
+        isValidId(data.hostId) &&
+        isStringBounded(data.hostName, 1, 80) &&
+        isStringBounded(data.guestId, 0, 128) &&
+        isStringBounded(data.guestName, 0, 80) &&
+        isStringBounded(data.topic, 2, 60) &&
+        data.difficulty is number && data.difficulty >= 1 && data.difficulty <= 5 &&
+        data.status in ['waiting', 'active', 'finished'] &&
+        isValidStringList(data.questionIds, 20) &&
+        data.questionIds.size() >= 1 &&
+        data.currentIndex is number && data.currentIndex >= 0 && data.currentIndex <= 20 &&
+        data.hostScore is number && data.hostScore >= 0 && data.hostScore <= 100000 &&
+        data.guestScore is number && data.guestScore >= 0 && data.guestScore <= 100000 &&
+        data.hostAnswered is number && data.hostAnswered >= 0 && data.hostAnswered <= 20 &&
+        data.guestAnswered is number && data.guestAnswered >= 0 && data.guestAnswered <= 20 &&
+        isStringBounded(data.winnerId, 0, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return isValidId(data.id) &&
+        isStringBounded(data.title, 2, 120) &&
+        isStringBounded(data.body, 4, 1200) &&
+        isValidId(data.authorId) &&
+        data.pinned is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return isValidId(data.id) &&
+        isValidId(data.actorId) &&
+        isStringBounded(data.actorName, 1, 80) &&
+        isStringBounded(data.action, 2, 60) &&
+        isStringBounded(data.targetCollection, 2, 60) &&
+        isStringBounded(data.targetId, 1, 128) &&
+        isStringBounded(data.summary, 2, 240) &&
+        data.createdAt is timestamp;
+    }
+
+    // ==================== COLLECTION RULES ====================
+
+    // Startup connection check document
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Admins registry
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // Non-PII public user record (restricted read so teachers/students cannot scrape)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+        isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidUserPublic(incoming()) &&
+        incoming().keys().hasAll(['uid', 'displayName', 'role', 'countryIso2', 'continent', 'xp', 'rankTitle', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['uid', 'displayName', 'role', 'countryIso2', 'continent', 'xp', 'rankTitle', 'createdAt', 'updatedAt']) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().role in ['student', 'teacher'] || isAdmin());
+      allow update: if isValidId(userId) &&
+        isVerifiedUser() &&
+        isValidUserPublic(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'countryIso2', 'continent', 'xp', 'rankTitle', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/info {
+        allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId) &&
+          isVerifiedUser() &&
+          isOwner(userId) &&
+          isValidUserPrivate(incoming()) &&
+          incoming().keys().hasAll(['uid', 'email', 'preferredLanguage', 'themeMode', 'updatedAt']) &&
+          incoming().keys().hasOnly(['uid', 'email', 'preferredLanguage', 'themeMode', 'updatedAt']) &&
+          incoming().uid == request.auth.uid &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isVerifiedUser() &&
+          isValidUserPrivate(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          (isAdmin() || (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['email', 'preferredLanguage', 'themeMode', 'updatedAt'])
+          ));
+        allow delete: if isValidId(userId) && isAdmin();
+      }
+    }
+
+    // Public non-PII Leaderboard Entries
+    match /leaderboardEntries/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if resource.data.totalScore >= 0;
+      allow create: if isValidId(userId) &&
+        isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidLeaderboardEntry(incoming()) &&
+        incoming().keys().hasAll(['uid', 'displayName', 'countryIso2', 'continent', 'xp', 'totalScore', 'weeklyScore', 'monthlyScore', 'bestAccuracy', 'rankTitle', 'updatedAt']) &&
+        incoming().keys().hasOnly(['uid', 'displayName', 'countryIso2', 'continent', 'xp', 'totalScore', 'weeklyScore', 'monthlyScore', 'bestAccuracy', 'rankTitle', 'updatedAt']) &&
+        incoming().uid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isVerifiedUser() &&
+        isValidLeaderboardEntry(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'countryIso2', 'continent', 'xp', 'totalScore', 'weeklyScore', 'monthlyScore', 'bestAccuracy', 'rankTitle', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Classrooms & Members
+    match /classrooms/{classId} {
+      allow get: if isValidId(classId) && isSignedIn();
+      allow list: if isSignedIn() && (resource.data.teacherId == request.auth.uid || resource.data.joinCode != '');
+      allow create: if isValidId(classId) &&
+        isVerifiedUser() &&
+        isValidClassroom(incoming()) &&
+        incoming().keys().hasAll(['id', 'name', 'subject', 'gradeLevel', 'teacherId', 'teacherName', 'joinCode', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['id', 'name', 'subject', 'gradeLevel', 'teacherId', 'teacherName', 'joinCode', 'createdAt', 'updatedAt']) &&
+        incoming().id == classId &&
+        incoming().teacherId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(classId) &&
+        isVerifiedUser() &&
+        isValidClassroom(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().teacherId == existing().teacherId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().teacherId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'subject', 'gradeLevel', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(classId) && isVerifiedUser() && (existing().teacherId == request.auth.uid || isAdmin());
+
+      match /members/{memberId} {
+        allow get: if isValidId(classId) && isValidId(memberId) && isSignedIn() && (
+          memberId == request.auth.uid ||
+          get(/databases/$(database)/documents/classrooms/$(classId)).data.teacherId == request.auth.uid ||
+          isAdmin()
+        );
+        allow list: if isSignedIn() && (
+          resource.data.uid == request.auth.uid ||
+          get(/databases/$(database)/documents/classrooms/$(classId)).data.teacherId == request.auth.uid ||
+          isAdmin()
+        );
+        allow create: if isValidId(classId) && isValidId(memberId) &&
+          isVerifiedUser() &&
+          isValidClassMember(incoming()) &&
+          incoming().keys().hasAll(['uid', 'classId', 'displayName', 'joinedAt']) &&
+          incoming().keys().hasOnly(['uid', 'classId', 'displayName', 'joinedAt']) &&
+          incoming().uid == memberId &&
+          incoming().uid == request.auth.uid &&
+          incoming().classId == classId &&
+          incoming().joinedAt == request.time &&
+          exists(/databases/$(database)/documents/classrooms/$(classId));
+        allow update: if false;
+        allow delete: if isValidId(classId) && isValidId(memberId) && isVerifiedUser() && (
+          memberId == request.auth.uid ||
+          get(/databases/$(database)/documents/classrooms/$(classId)).data.teacherId == request.auth.uid ||
+          isAdmin()
+        );
+      }
+    }
+
+    // Assignments & Submissions
+    match /assignments/{assignmentId} {
+      allow get: if isValidId(assignmentId) && isSignedIn();
+      allow list: if isSignedIn() && (
+        resource.data.teacherId == request.auth.uid ||
+        exists(/databases/$(database)/documents/classrooms/$(resource.data.classId)/members/$(request.auth.uid)) ||
+        isAdmin()
+      );
+      allow create: if isValidId(assignmentId) &&
+        isVerifiedUser() &&
+        isValidAssignment(incoming()) &&
+        incoming().keys().hasAll(['id', 'classId', 'teacherId', 'title', 'topic', 'difficulty', 'dueDate', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['id', 'classId', 'teacherId', 'title', 'topic', 'difficulty', 'dueDate', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().id == assignmentId &&
+        incoming().teacherId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/classrooms/$(incoming().classId)) &&
+        get(/databases/$(database)/documents/classrooms/$(incoming().classId)).data.teacherId == request.auth.uid;
+      allow update: if isValidId(assignmentId) &&
+        isVerifiedUser() &&
+        isValidAssignment(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().classId == existing().classId &&
+        incoming().teacherId == existing().teacherId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().teacherId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'topic', 'difficulty', 'dueDate', 'status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(assignmentId) && isVerifiedUser() && (existing().teacherId == request.auth.uid || isAdmin());
+
+      match /submissions/{studentId} {
+        allow get: if isValidId(assignmentId) && isValidId(studentId) && isSignedIn() && (
+          studentId == request.auth.uid ||
+          get(/databases/$(database)/documents/assignments/$(assignmentId)).data.teacherId == request.auth.uid ||
+          isAdmin()
+        );
+        allow list: if isSignedIn() && (
+          resource.data.uid == request.auth.uid ||
+          get(/databases/$(database)/documents/assignments/$(assignmentId)).data.teacherId == request.auth.uid ||
+          isAdmin()
+        );
+        allow create: if isValidId(assignmentId) && isValidId(studentId) &&
+          isVerifiedUser() &&
+          isValidSubmission(incoming()) &&
+          incoming().keys().hasAll(['uid', 'studentName', 'assignmentId', 'classId', 'score', 'correctCount', 'totalQuestions', 'accuracyPct', 'submittedAt']) &&
+          incoming().keys().hasOnly(['uid', 'studentName', 'assignmentId', 'classId', 'score', 'correctCount', 'totalQuestions', 'accuracyPct', 'submittedAt']) &&
+          incoming().uid == studentId &&
+          incoming().uid == request.auth.uid &&
+          incoming().assignmentId == assignmentId &&
+          incoming().submittedAt == request.time &&
+          exists(/databases/$(database)/documents/assignments/$(assignmentId));
+        allow update: if false;
+        allow delete: if isValidId(assignmentId) && isValidId(studentId) && isAdmin();
+      }
+    }
+
+    // Custom Questions (Teacher/AI Question Generator)
+    match /customQuestions/{questionId} {
+      allow get: if isValidId(questionId) && (
+        resource.data.status == 'approved' ||
+        (isSignedIn() && resource.data.authorId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if resource.data.status == 'approved' ||
+        (isSignedIn() && resource.data.authorId == request.auth.uid) ||
+        isAdmin();
+      allow create: if isValidId(questionId) &&
+        isVerifiedUser() &&
+        isValidCustomQuestion(incoming()) &&
+        incoming().keys().hasAll(['id', 'authorId', 'authorName', 'categoryId', 'difficulty', 'prompt', 'options', 'correctIndex', 'explanation', 'fact', 'language', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['id', 'authorId', 'authorName', 'categoryId', 'difficulty', 'prompt', 'options', 'correctIndex', 'explanation', 'fact', 'language', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().id == questionId &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(questionId) &&
+        isVerifiedUser() &&
+        isValidCustomQuestion(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().authorId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'difficulty', 'prompt', 'options', 'correctIndex', 'explanation', 'fact', 'language', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(questionId) && isVerifiedUser() && (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    // Geo Battle Multiplayer Rooms
+    match /geoBattles/{roomId} {
+      allow get: if isValidId(roomId) && isSignedIn();
+      allow list: if isSignedIn() && (
+        resource.data.status == 'waiting' ||
+        resource.data.hostId == request.auth.uid ||
+        resource.data.guestId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(roomId) &&
+        isVerifiedUser() &&
+        isValidGeoBattle(incoming()) &&
+        incoming().keys().hasAll(['id', 'hostId', 'hostName', 'guestId', 'guestName', 'topic', 'difficulty', 'status', 'questionIds', 'currentIndex', 'hostScore', 'guestScore', 'hostAnswered', 'guestAnswered', 'winnerId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['id', 'hostId', 'hostName', 'guestId', 'guestName', 'topic', 'difficulty', 'status', 'questionIds', 'currentIndex', 'hostScore', 'guestScore', 'hostAnswered', 'guestAnswered', 'winnerId', 'createdAt', 'updatedAt']) &&
+        incoming().id == roomId &&
+        incoming().hostId == request.auth.uid &&
+        incoming().status == 'waiting' &&
+        incoming().guestId == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(roomId) &&
+        isVerifiedUser() &&
+        isValidGeoBattle(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().hostId == existing().hostId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().status != 'finished' && (
+              // Action 1: Guest Joins waiting room
+              (
+                existing().status == 'waiting' &&
+                existing().guestId == '' &&
+                incoming().guestId == request.auth.uid &&
+                incoming().status == 'active' &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['guestId', 'guestName', 'status', 'updatedAt'])
+              ) ||
+              // Action 2: Host updates progress or finishes battle
+              (
+                existing().hostId == request.auth.uid &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['hostScore', 'hostAnswered', 'currentIndex', 'status', 'winnerId', 'updatedAt'])
+              ) ||
+              // Action 3: Guest updates progress or finishes battle
+              (
+                existing().guestId == request.auth.uid &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['guestScore', 'guestAnswered', 'currentIndex', 'status', 'winnerId', 'updatedAt'])
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(roomId) && isVerifiedUser() && (existing().hostId == request.auth.uid || isAdmin());
+    }
+
+    // Announcements
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId);
+      allow list: if resource.data.pinned in [true, false];
+      allow create: if isValidId(announcementId) &&
+        isAdmin() &&
+        isValidAnnouncement(incoming()) &&
+        incoming().keys().hasAll(['id', 'title', 'body', 'authorId', 'pinned', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['id', 'title', 'body', 'authorId', 'pinned', 'createdAt', 'updatedAt']) &&
+        incoming().id == announcementId &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(announcementId) &&
+        isAdmin() &&
+        isValidAnnouncement(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'pinned', 'updatedAt']);
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    // Audit Logs (append-only, admin-readable)
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) &&
+        isVerifiedUser() &&
+        isValidAuditLog(incoming()) &&
+        incoming().keys().hasAll(['id', 'actorId', 'actorName', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt']) &&
+        incoming().keys().hasOnly(['id', 'actorId', 'actorName', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt']) &&
+        incoming().id == logId &&
+        incoming().actorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

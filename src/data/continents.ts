@@ -1,0 +1,151 @@
+import { ContinentInfo, ContinentName, DifficultyLevelInfo } from '../types/game';
+
+export const DIFFICULTY_LEVELS: DifficultyLevelInfo[] = [
+  {
+    tier: 1,
+    name: '1-daraja · Boshlang‘ich',
+    subtitle: 'Dunyo asoslari',
+    unlockPoints: 0,
+    badgeColor: '#10B981',
+    description: 'Asosiy davlatlar, poytaxtlar, bayroqlar, materiklar va okeanlar.',
+  },
+  {
+    tier: 2,
+    name: '2-daraja · O‘rta',
+    subtitle: 'Sayyoh bosqichi',
+    unlockPoints: 300,
+    badgeColor: '#06B6D4',
+    description: 'Qo‘shni davlatlar, yirik daryolar, tog‘lar, shaharlar va iqlim mintaqalari.',
+  },
+  {
+    tier: 3,
+    name: '3-daraja · Yuqori',
+    subtitle: 'Sarguzashtchi',
+    unlockPoints: 800,
+    badgeColor: '#0EA5E9',
+    description: 'Geografik koordinatalar, aholi joylashuvi, tabiiy resurslar va iqtisodiy geografiya.',
+  },
+  {
+    tier: 4,
+    name: '4-daraja · Ekspert',
+    subtitle: 'Mohir kartograf',
+    unlockPoints: 1500,
+    badgeColor: '#F59E0B',
+    description: 'Murakkab fizik geografiya, iqlim jarayonlari, geografik taqqoslashlar va xarita tahlili.',
+  },
+  {
+    tier: 5,
+    name: '5-daraja · Ustoz',
+    subtitle: 'Olimpiada darajasi',
+    unlockPoints: 2500,
+    badgeColor: '#F97316',
+    description: 'Olimpiada savollari, ko‘p bosqichli mantiqiy tahlil, geografik hisob-kitoblar va real muammolar.',
+  },
+];
+
+export const CONTINENTS: ContinentInfo[] = [
+  {
+    id: 'Asia',
+    name: 'Osiyo',
+    coords: [92, 34],
+    cameraDistance: 2.75,
+    color: '#22C55E',
+    highlightColor: '#4ADE80',
+    countriesCount: 48,
+    areaSqKm: '44,58 million km²',
+    keyFact: 'Yer yuzidagi eng katta va aholisi eng ko‘p materik bo‘lib, Ural tog‘lari va Qizil dengizdan Tinch okeanigacha cho‘zilgan.',
+    landmarks: ['Himolay tog‘lari va Everest cho‘qqisi', 'Buyuk Ipak yo‘li shaharlari: Samarqand va Toshkent', 'Gobi cho‘li'],
+  },
+  {
+    id: 'Europe',
+    name: 'Yevropa',
+    coords: [16, 51],
+    cameraDistance: 2.45,
+    color: '#38BDF8',
+    highlightColor: '#7DD3FC',
+    countriesCount: 44,
+    areaSqKm: '10,18 million km²',
+    keyFact: 'Shimoliy Muz okeani, Atlantika okeani va O‘rta yer dengizi bilan o‘ralgan yarimorollar materigi.',
+    landmarks: ['Alp tog‘lari', 'Dunay va Reyn daryolari', 'O‘rta yer dengizi havzasi'],
+  },
+  {
+    id: 'Africa',
+    name: 'Afrika',
+    coords: [20, 4],
+    cameraDistance: 2.75,
+    color: '#F59E0B',
+    highlightColor: '#FCD34D',
+    countriesCount: 54,
+    areaSqKm: '30,37 million km²',
+    keyFact: '54 ta suveren davlat joylashgan — boshqa barcha materiklardan ko‘p — shuningdek, Nil daryosi va Sahroi Kabir cho‘li vatani.',
+    landmarks: ['Sahroi Kabir cho‘li', 'Nil daryosi vodiysi', 'Buyuk yoriqlar vodiysi va Kilimanjaro'],
+  },
+  {
+    id: 'North America',
+    name: 'Shimoliy Amerika',
+    coords: [-98, 42],
+    cameraDistance: 2.8,
+    color: '#14B8A6',
+    highlightColor: '#5EEAD4',
+    countriesCount: 23,
+    areaSqKm: '24,71 million km²',
+    keyFact: 'Arktik Grenlandiya va Kanadadan Markaziy Amerika hamda Karib dengizi orollarigacha cho‘zilgan.',
+    landmarks: ['Qoyali tog‘lar', 'Buyuk ko‘llar', 'Sonora va Chiuaua cho‘llari'],
+  },
+  {
+    id: 'South America',
+    name: 'Janubiy Amerika',
+    coords: [-60, -16],
+    cameraDistance: 2.65,
+    color: '#10B981',
+    highlightColor: '#34D399',
+    countriesCount: 12,
+    areaSqKm: '17,84 million km²',
+    keyFact: 'Dunyodagi eng yirik tropik o‘rmon havzasi — Amazonka va baland And tog‘ tizmasini o‘z ichiga oladi.',
+    landmarks: ['And tog‘lari', 'Amazonka daryosi havzasi', 'Atakama cho‘li'],
+  },
+  {
+    id: 'Australia and Oceania',
+    name: 'Avstraliya va Okeaniya',
+    coords: [142, -24],
+    cameraDistance: 2.7,
+    color: '#FB923C',
+    highlightColor: '#FDBA74',
+    countriesCount: 14,
+    areaSqKm: '8,53 million km²',
+    keyFact: 'Avstraliya materigi, Yangi Zelandiya, Papua-Yangi Gvineya va Tinch okeanidagi minglab orollarni birlashtiradi.',
+    landmarks: ['Katta to‘siq rifi', 'Avstraliya autbeki va Uluru', 'Yangi Zelandiya Janubiy Alplari'],
+  },
+  {
+    id: 'Antarctica',
+    name: 'Antarktida',
+    coords: [0, -82],
+    cameraDistance: 2.75,
+    color: '#BAE6FD',
+    highlightColor: '#F0F9FF',
+    countriesCount: 0,
+    areaSqKm: '14,20 million km²',
+    keyFact: 'Yerning eng janubiy, eng sovuq va eng shamolli materigi bo‘lib, xalqaro tinch ilmiy tadqiqotlarga bag‘ishlangan.',
+    landmarks: ['Janubiy qutb', 'Transantarktika tog‘lari', 'Ross muz shelfi'],
+  },
+];
+
+export const CONTINENT_MAP: Record<ContinentName, ContinentInfo> = CONTINENTS.reduce(
+  (acc, c) => {
+    acc[c.id] = c;
+    return acc;
+  },
+  {} as Record<ContinentName, ContinentInfo>
+);
+
+export const TERRITORY_TO_CONTINENT: Record<string, ContinentName> = {
+  '010': 'Antarctica',
+  '260': 'Antarctica',
+  '304': 'North America',
+  '630': 'North America',
+  '238': 'South America',
+  '540': 'Australia and Oceania',
+  '732': 'Africa',
+  '158': 'Asia',
+  '275': 'Asia',
+};
